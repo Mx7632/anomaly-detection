@@ -1,0 +1,11 @@
+langchain
+langchain-community
+langchain-chroma
+chromadb
+open_clip_torch
+torch
+pillow
+tqdm
+fastapi
+uvicorn[standard]
+pydantic
