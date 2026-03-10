@@ -12,7 +12,7 @@ from llms import generate_anomaly_analysis
 # NOTE:
 # For now we follow the existing pattern and keep paths as constants.
 # These can be moved to environment variables/config later.
-PERSIST_DIRECTORY = r"E:\Computer\Projects\AnomalyDetection\rag_setup\chroma_db"
+PERSIST_DIRECTORY = r"E:\Computer\Projects\anomaly_detection\rag_setup\chroma_db"
 COLLECTION_NAME = "mvtec_anomaly_detection"
 
 

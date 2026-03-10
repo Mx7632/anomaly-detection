@@ -6,8 +6,8 @@ from langchain_core.documents import Document
 from multimodal_embeddings import OpenCLIPEmbeddings
 
 # Configuration
-DATASET_ROOT = r"E:\Computer\Projects\AnomalyDetection\mvtec_anomaly_detection"
-PERSIST_DIRECTORY = r"E:\Computer\Projects\AnomalyDetection\rag_setup\chroma_db"
+DATASET_ROOT = r"E:\Computer\Projects\anomaly_detection\mvtec_anomaly_detection"
+PERSIST_DIRECTORY = r"E:\Computer\Projects\anomaly_detection\rag_setup\chroma_db"
 COLLECTION_NAME = "mvtec_anomaly_detection"
 BATCH_SIZE = 32
 
@@ -42,7 +42,7 @@ def load_image_paths(root_dir):
                             img_type = "unknown"
                             
                         metadata = {
-                            "source": file_path,
+                            "source": rel_path,  # Store the relative path
                             "category": category,
                             "split": split,
                             "type": img_type,

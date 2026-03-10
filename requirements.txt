@@ -9,3 +9,5 @@ tqdm
 fastapi
 uvicorn[standard]
 pydantic
+dashscope
+python-multipart  

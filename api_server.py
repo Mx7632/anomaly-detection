@@ -4,6 +4,7 @@ import os
 import tempfile
 
 from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -67,6 +68,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount the MVTec dataset directory to serve images
+app.mount("/images", StaticFiles(directory=r"E:\Computer\Projects\anomaly_detection\mvtec_anomaly_detection"), name="images")
 
 _rag_service: Optional[RagService] = None
 
