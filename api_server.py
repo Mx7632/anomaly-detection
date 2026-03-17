@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from langchain_core.documents import Document
 
 from rag_service import RagService
+from agent_workflow import AnomalyDetectionAgent, format_workflow_result
 
 
 class SearchRequest(BaseModel):
@@ -48,6 +49,16 @@ class AnalysisResponse(BaseModel):
     llm_analysis: Dict[str, Any]
     query: str
     total_results: int
+
+
+class AgentWorkflowResponse(BaseModel):
+    """Response from the agentic workflow endpoint"""
+    initial_query: str
+    image_path: Optional[str]
+    rounds: List[Dict[str, Any]]
+    final_result: Dict[str, Any]
+    confidence_score: float
+    workflow_summary: str
 
 
 app = FastAPI(
@@ -351,5 +362,83 @@ def submit_feedback(request: FeedbackRequest) -> Dict[str, str]:
     service.record_feedback(query=request.query, chosen_doc=chosen_doc)
 
     return {"status": "ok"}
+
+
+@app.post("/agent/workflow", response_model=AgentWorkflowResponse, tags=["agent"])
+async def run_agent_workflow(
+    query: Optional[str] = None,
+    file: Optional[UploadFile] = File(None),
+    k: int = 5,
+    dataset_id: Optional[str] = None,
+    model: str = "qwen3.5-plus"
+) -> AgentWorkflowResponse:
+    """
+    执行智能体工作流进行异常检测。
+    
+    工作流程：
+    1. 初次检索：智能体观察图像/查询，调用搜索
+    2. 自我批评：智能体观察返回的Top-1案例
+    3. 思考：评估检索结果是否准确
+    4. 查询重构：如果不准确，智能体改变策略
+    5. 再次检索：使用新查询进行二次搜索
+    6. 最终确认：找到匹配度高的案例
+    
+    通过这种Agentic Workflow，系统能够"锲而不舍"地寻找正确案例，
+    而不是仅仅依赖一次概率性的向量计算。
+    
+    Args:
+        query: 可选的文本查询描述
+        file: 可选的异常图像文件
+        k: 每轮检索返回的结果数
+        dataset_id: 可选的数据集过滤
+        model: 使用的LLM模型
+    
+    Returns:
+        包含所有检索轮次和最终结果的工作流响应
+    """
+    if not query and not file:
+        raise HTTPException(status_code=400, detail="Either query or file must be provided")
+    
+    service = get_rag_service()
+    temp_path = None
+    
+    try:
+        # Handle image upload if provided
+        if file:
+            suffix = os.path.splitext(file.filename or "")[1] or ".png"
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                temp_path = tmp.name
+                content = await file.read()
+                tmp.write(content)
+        
+        # Create agent and run workflow
+        agent = AnomalyDetectionAgent(rag_service=service, model=model)
+        workflow_result = agent.run(
+            query=query,
+            image_path=temp_path,
+            k=k,
+            dataset_id=dataset_id
+        )
+        
+        # Format result for response
+        formatted = format_workflow_result(workflow_result)
+        
+        return AgentWorkflowResponse(
+            initial_query=formatted["initial_query"],
+            image_path=formatted["image_path"],
+            rounds=formatted["rounds"],
+            final_result=formatted["final_result"],
+            confidence_score=formatted["confidence_score"],
+            workflow_summary=formatted["workflow_summary"]
+        )
+    
+    finally:
+        # Cleanup temp file
+        if temp_path:
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+
 
 
