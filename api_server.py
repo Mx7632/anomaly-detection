@@ -271,10 +271,10 @@ async def vectorize_and_search(
 async def analyze_anomaly(
     query: Optional[str] = None,
     file: Optional[UploadFile] = File(None),
-    k: int = 5,
+    k: int = 10,
     threshold: Optional[float] = None,
     dataset_id: Optional[str] = None,
-    model: str = "qwen-turbo-latest"
+    model: str = "qwen3.5-plus"
 ) -> AnalysisResponse:
     """
     异常检测分析端点：检索相似样本 + LLM 生成判断报告
@@ -310,6 +310,11 @@ async def analyze_anomaly(
             dataset_id=dataset_id,
             model=model
         )
+        
+        # Log the analysis for debugging
+        print("\n[LLM ANALYSIS REPORT]")
+        print(analysis_result["llm_analysis"])
+        print("\n")
         
         # 格式化响应
         retrieval_items = [

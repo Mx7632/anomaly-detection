@@ -1,5 +1,6 @@
 <script setup>
 import ResultCard from './components/ResultCard.vue';
+import AnalysisResultCard from './components/AnalysisResultCard.vue'; // 导入新组件
 import { ref } from 'vue';
 import axios from 'axios';
 
@@ -46,6 +47,41 @@ async function search() {
     loading.value = false;
   }
 }
+
+// 新增：调用/analyze接口
+async function analyzeAnomaly() {
+  if (!query.value && !file.value) {
+    error.value = '请输入查询文本或上传图片以进行分析。';
+    return;
+  }
+
+  loading.value = true;
+  error.value = null;
+  results.value = [];
+  analysis.value = null;
+
+  const formData = new FormData();
+  if (query.value) {
+    formData.append('query', query.value);
+  }
+  if (file.value) {
+    formData.append('file', file.value);
+  }
+
+  try {
+    const response = await axios.post('/api/analyze', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    analysis.value = response.data.llm_analysis;
+    results.value = response.data.retrieval_results; // 同时展示检索结果
+  } catch (err) {
+    error.value = `分析失败: ${err.response?.data?.detail || err.message}`;
+  } finally {
+    loading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -60,18 +96,20 @@ async function search() {
         <button @click="search" :disabled="loading">
           {{ loading ? '正在搜索...' : '搜索' }}
         </button>
+        <button @click="analyzeAnomaly" :disabled="loading">
+          {{ loading ? '正在分析...' : '执行分析' }}
+        </button>
       </div>
       <div v-if="loading" class="loading-spinner"></div>
       <div v-if="error" class="error-message">
         {{ error }}
       </div>
       <div class="results-container">
+        <div v-if="analysis" class="analysis-container">
+          <AnalysisResultCard :analysis="analysis" />
+        </div>
         <div v-if="results.length" class="results-grid">
           <ResultCard v-for="(result, index) in results" :key="index" :result="result" />
-        </div>
-        <div v-if="analysis" class="analysis-container">
-          <h2>LLM 分析报告</h2>
-          <pre>{{ analysis }}</pre>
         </div>
       </div>
     </main>

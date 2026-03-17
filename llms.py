@@ -2,26 +2,71 @@ import dashscope
 import os
 import re
 from typing import List, Dict, Any
+from dashscope import MultiModalConversation
 
 # 从环境变量中获取 API Key
 dashscope.api_key = os.getenv('DASHSCOPE_API_KEY')
 
+# 基于图片生成文本特征描述
+def describe_image_anomaly(image_path: str, model="qwen3.5-plus") -> str:
+    """
+    使用多模态大模型分析图片中的工业异常缺陷并生成文本描述。
+    """
+    # 确保路径是绝对路径
+    abs_image_path = os.path.abspath(image_path)
+    if not abs_image_path.startswith("file://"):
+        abs_image_path = f"file://{abs_image_path}"
+
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"image": abs_image_path},
+                {"text": "你是一位工业质检专家。请仔细观察这张图片，描述其中是否存在异常或缺陷。如果存在，请详细说明缺陷的类型、位置、形状、颜色等特征。如果图片正常，请说明该部件外观良好。请直接给出描述，不要包含多余的客套话。"}
+            ]
+        }
+    ]
+    
+    try:
+        response = MultiModalConversation.call(model=model, messages=messages)
+        if response.status_code == 200:
+            return response.output.choices[0].message.content[0]["text"]
+        else:
+            return f"Error: {response.code} - {response.message}"
+    except Exception as e:
+        return f"Exception during image analysis: {str(e)}"
+
 # 基于 prompt 生成文本
-def get_completion(prompt, model="qwen-turbo-latest"):
+def get_completion(prompt, model="qwen3.5-plus"):
     messages = [{"role": "user", "content": prompt}]
-    response = dashscope.Generation.call(
-        model=model,
-        messages=messages,
-        result_format='message',
-        temperature=0,
-    )
-    return response.output.choices[0].message.content
+    try:
+        response = dashscope.Generation.call(
+            model=model,
+            messages=messages,
+            result_format='message',
+            temperature=0,
+        )
+        
+        if response.status_code == 200 and response.output:
+            return response.output.choices[0].message.content
+        else:
+            # 提供更详细的错误信息
+            error_msg = f"DashScope API Error: Code {response.status_code}, Message: {response.message}"
+            if response.status_code == 401:
+                error_msg += " (请检查您的 DASHSCOPE_API_KEY 是否正确设置并有效)"
+            print(error_msg)
+            raise Exception(error_msg)
+            
+    except Exception as e:
+        # 捕获其他潜在异常，例如网络问题
+        print(f"An unexpected error occurred during get_completion: {e}")
+        raise e
 
 
 def generate_anomaly_analysis(
     query: str,
     retrieval_results: List[Dict[str, Any]],
-    model: str = "qwen-turbo-latest"
+    model: str = "qwen3.5-plus"
 ) -> Dict[str, Any]:
     """
     基于检索结果生成异常检测判断报告
@@ -63,7 +108,7 @@ def _build_analysis_prompt(query: str, retrieval_results: List[Dict[str, Any]]) 
     """
     # 提取检索结果的关键信息
     results_summary = []
-    for i, result in enumerate(retrieval_results[:5], 1):  # 只使用前5个结果
+    for i, result in enumerate(retrieval_results[:10], 1):  # 只使用前10个结果
         metadata = result.get("metadata", {})
         similarity = result.get("similarity_score", 0)
         

@@ -4,12 +4,14 @@ from tqdm import tqdm
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from multimodal_embeddings import OpenCLIPEmbeddings
+from llms import describe_image_anomaly
 
 # Configuration
 DATASET_ROOT = r"E:\Computer\Projects\anomaly_detection\mvtec_anomaly_detection"
 PERSIST_DIRECTORY = r"E:\Computer\Projects\anomaly_detection\rag_setup\chroma_db"
 COLLECTION_NAME = "mvtec_anomaly_detection"
-BATCH_SIZE = 32
+BATCH_SIZE = 16 # Reduced batch size for LMM processing
+ENABLE_LMM_ANALYSIS = True # Set to True to use LMM for image analysis
 
 def load_image_paths(root_dir):
     """
@@ -82,8 +84,22 @@ def main():
     
     print(f"Starting ingestion of {len(docs)} documents in {total_batches} batches...")
     
-    for i in tqdm(range(0, len(docs), BATCH_SIZE)):
+    for i in range(0, len(docs), BATCH_SIZE):
         batch_docs = docs[i : i + BATCH_SIZE]
+        
+        # If LMM analysis is enabled, update page_content with image description
+        if ENABLE_LMM_ANALYSIS:
+            print(f"\nProcessing batch {i//BATCH_SIZE + 1}/{total_batches} with LMM analysis...")
+            for doc in tqdm(batch_docs, desc="LMM Analyzing"):
+                # Original page_content is the absolute file path
+                image_path = doc.page_content
+                description = describe_image_anomaly(image_path)
+                
+                # Update page_content to be the text description
+                # This text will be embedded by the vector store
+                doc.page_content = description
+                doc.metadata["lmm_description"] = description
+        
         vectorstore.add_documents(batch_docs)
         
     print("Ingestion complete!")
